@@ -8,6 +8,8 @@ public class CPUSnapshot {
     public CPUStatus.ExceptionCause exceptionCause;
     public int[] registers;
     public int pc;
+    public int entry;
+    public int cycle;
     // Interrupts
     public int mip;
     public int mie;
@@ -23,6 +25,8 @@ public class CPUSnapshot {
         state = cpu.getState();
         exceptionCause = cpu.getExceptionCause();
         pc = cpu.pc;
+        entry = cpu.entry;
+        cycle = cpu.cycle;
         registers = cpu.registers.clone();
         mip = cpu.interruptController.mip;
         mie = cpu.interruptController.mie;

@@ -1,4 +1,6 @@
 package ru.bpm140.rottenmangal;
+import ru.bpm140.rottenmangal.interfaces.UartListener;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,11 +20,12 @@ public class CPU {
     public List<MemoryRegion> memory = new ArrayList<>();
     public InterruptController interruptController = new InterruptController();
     public Bus bus = new Bus();
+
     private CPUStatus.CPUState state = CPUStatus.CPUState.HALTED;
     private CPUStatus.ExceptionCause exceptionCause = CPUStatus.ExceptionCause.NONE;
-    private int cycle = 0;
-    private int entry = 0;
-
+    public int cycle = 0;
+    public int entry = 0;
+    private final List<UartListener> listeners = new ArrayList<>();
 
     private MemoryRegion findRegion(int addr) {
         for (MemoryRegion r : memory) {
@@ -32,7 +35,11 @@ public class CPU {
     }
 
     public void restoreFromSnapshot(CPUSnapshot snapshot) {
+        this.state = snapshot.state != null ? snapshot.state : CPUStatus.CPUState.HALTED;
+        this.exceptionCause = snapshot.exceptionCause != null ? snapshot.exceptionCause : CPUStatus.ExceptionCause.NONE;
         this.pc = snapshot.pc;
+        this.entry = snapshot.entry;
+        this.cycle = snapshot.cycle;
         this.registers = snapshot.registers.clone();
         this.interruptController.mip = snapshot.mip;
         this.interruptController.mie = snapshot.mie;
@@ -125,6 +132,22 @@ public class CPU {
         }
 
         entry = e_entry;
+    }
+
+    public void addListener(UartListener listener) {
+        if (!listeners.contains(listener)) {
+            listeners.add(listener);
+        }
+    }
+
+    public void removeListener(UartListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyListeners(char c) {
+        for (UartListener listener : listeners) {
+            listener.onUartData(c);
+        }
     }
 
     public int csrRead(int addr) {
@@ -266,8 +289,6 @@ public class CPU {
     void enterException(CPUStatus.ExceptionCause cause, int trapValue) {
         pc = interruptController.trap(oldPc, cause.getRiscVExceptionCode(), trapValue);
         exceptionCause = cause;
-        System.out.printf("EXCEPTION=%08X value=%08X ExceptionPC=%08X HandlerPC=%08X CAUSE=%s\n",
-                interruptController.mcause, trapValue, oldPc, pc, cause);
     }
 
     private void handleInterrupt() {
@@ -422,7 +443,7 @@ public class CPU {
     private void debugPortWrite(int ptr, int len) {
         for (int i = 0; i < len; i++) {
             int ch = load8(ptr + i);
-            System.out.print((char) ch); // TODO: Switch to something else
+            notifyListeners((char) ch);
         }
     }
 
@@ -431,8 +452,6 @@ public class CPU {
         int a7 = registers[17];
         int a0 = registers[10];
         int a1 = registers[11];
-
-        System.out.println("ECALL: " + a7 + " A0" + a0);
 
         switch (a7) {
             case 1 -> debugPortWrite(a0, a1);
@@ -445,7 +464,9 @@ public class CPU {
                     state = CPUStatus.CPUState.HALTED;
                 }
             }
-            default -> System.out.printf("unknown ECALL called at %08X A7: %d\n", pc, a7);
+            default -> {
+                // unknown ECALL, ignore for now
+            }
         }
     }
 

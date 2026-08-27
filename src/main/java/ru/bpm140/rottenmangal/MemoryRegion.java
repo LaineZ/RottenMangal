@@ -5,7 +5,7 @@ public class MemoryRegion {
     final int size;
     byte[] data;
     boolean read;
-    boolean write;
+    public boolean write;
 
     public MemoryRegion(int base, int size, boolean r, boolean w) {
         this.base = base;
@@ -13,6 +13,14 @@ public class MemoryRegion {
         this.data = new byte[size];
         this.read = r;
         this.write = w;
+    }
+
+    public int getBase() {
+        return base;
+    }
+
+    public int getSize() {
+        return size;
     }
 
     /**
@@ -23,7 +31,7 @@ public class MemoryRegion {
             throw new IllegalArgumentException("Loaded array block is larger than this shit can handle...");
         }
 
-        System.arraycopy(data, 0, data, 0, data.length);
+        System.arraycopy(data, 0, this.data, 0, data.length);
     }
 
     /**

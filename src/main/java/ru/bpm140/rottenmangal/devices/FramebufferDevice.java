@@ -7,7 +7,7 @@ public class FramebufferDevice implements Device {
     public final byte[] fb;
     private final int width;
     private final int height;
-
+    private boolean dirty = false;
 
     public FramebufferDevice(int w, int h) {
         width = w;
@@ -23,6 +23,16 @@ public class FramebufferDevice implements Device {
         return height;
     }
 
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public boolean consumeDirty() {
+        boolean wasDirty = dirty;
+        dirty = false;
+        return wasDirty;
+    }
+
     @Override
     public int handle(Packet p) {
         int data = p.value;
@@ -35,6 +45,7 @@ public class FramebufferDevice implements Device {
 
         if (!p.read) {
             fb[offset] = color;
+            dirty = true;
         }
 
         return fb[offset] & 0xFF;
