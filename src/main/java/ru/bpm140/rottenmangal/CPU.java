@@ -1,4 +1,5 @@
 package ru.bpm140.rottenmangal;
+import ru.bpm140.rottenmangal.devices.UartDevice;
 import ru.bpm140.rottenmangal.interfaces.UartListener;
 
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ public class CPU {
     public List<MemoryRegion> memory = new ArrayList<>();
     public InterruptController interruptController = new InterruptController();
     public Bus bus = new Bus();
+    public UartDevice uartDevice = new UartDevice();
 
     private CPUStatus.CPUState state = CPUStatus.CPUState.HALTED;
     private CPUStatus.ExceptionCause exceptionCause = CPUStatus.ExceptionCause.NONE;
@@ -71,13 +73,14 @@ public class CPU {
 
     public void reset(boolean off) {
         this.registers = new int[32];
-        this.pc = entry;
         this.oldPc = 0;
         this.packet = null;
         this.interruptController = new InterruptController();
         if (!off) {
+            this.pc = entry;
             this.state = CPUStatus.CPUState.RUNNING;
         } else {
+            this.pc = 0;
             this.state = CPUStatus.CPUState.HALTED;
         }
         this.exceptionCause = CPUStatus.ExceptionCause.NONE;
@@ -135,12 +138,14 @@ public class CPU {
     }
 
     public void addListener(UartListener listener) {
+        uartDevice.addListener(listener);
         if (!listeners.contains(listener)) {
             listeners.add(listener);
         }
     }
 
     public void removeListener(UartListener listener) {
+        uartDevice.removeListener(listener);
         listeners.remove(listener);
     }
 
@@ -168,6 +173,10 @@ public class CPU {
     }
 
     public Integer load8(int addr) {
+        if (UartDevice.contains(addr)) {
+            return uartDevice.readRegister(addr - UartDevice.BASE);
+        }
+
         MemoryRegion r = findRegion(addr);
         if (r != null && r.read) {
             return r.data[r.offset(addr)] & 0xFF;
@@ -232,6 +241,11 @@ public class CPU {
                 enterException(CPUStatus.ExceptionCause.UNINITIALIZED_BUS_CONTROL, addr);
                 return false;
             }
+            return true;
+        }
+
+        if (UartDevice.contains(addr)) {
+            uartDevice.writeRegister(addr - UartDevice.BASE, value);
             return true;
         }
 
@@ -440,13 +454,6 @@ public class CPU {
 //        }
     }
 
-    private void debugPortWrite(int ptr, int len) {
-        for (int i = 0; i < len; i++) {
-            int ch = load8(ptr + i);
-            notifyListeners((char) ch);
-        }
-    }
-
     private void handleSyscall() {
         // syscall arguments
         int a7 = registers[17];
@@ -454,7 +461,6 @@ public class CPU {
         int a1 = registers[11];
 
         switch (a7) {
-            case 1 -> debugPortWrite(a0, a1);
             case 2 -> state = CPUStatus.CPUState.HALTED;
             // https://github.com/PhilippRados/ruscv/blob/master/src/cpu.rs#L162-L170
             case 93 -> {
