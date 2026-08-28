@@ -3,6 +3,7 @@ import ru.bpm140.rottenmangal.devices.UartDevice;
 import ru.bpm140.rottenmangal.interfaces.UartListener;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public class CPU {
@@ -22,6 +23,18 @@ public class CPU {
     public InterruptController interruptController = new InterruptController();
     public Bus bus = new Bus();
     public UartDevice uartDevice = new UartDevice();
+    public MachineTimer machineTimer = new MachineTimer();
+    final CsrRegistry csrRegistry = new CsrRegistry();
+
+    public CPU() {
+        registerCsrs();
+    }
+
+    private void registerCsrs() {
+        csrRegistry.clear();
+        csrRegistry.register(interruptController);
+        csrRegistry.register(machineTimer);
+    }
 
     private CPUStatus.CPUState state = CPUStatus.CPUState.HALTED;
     private CPUStatus.ExceptionCause exceptionCause = CPUStatus.ExceptionCause.NONE;
@@ -43,13 +56,17 @@ public class CPU {
         this.entry = snapshot.entry;
         this.cycle = snapshot.cycle;
         this.registers = snapshot.registers.clone();
-        this.interruptController.mip = snapshot.mip;
-        this.interruptController.mie = snapshot.mie;
-        this.interruptController.mtvec = snapshot.mtvec;
-        this.interruptController.mepc = snapshot.mepc;
-        this.interruptController.mcause = snapshot.mcause;
-        this.interruptController.mtval = snapshot.mtval;
-        this.interruptController.mstatus = snapshot.mstatus;
+        if (snapshot.csrState != null) {
+            restoreCsrState(snapshot.csrState);
+        }
+    }
+
+    public LinkedHashMap<Integer, Integer> csrState() {
+        return csrRegistry.dump();
+    }
+
+    public void restoreCsrState(LinkedHashMap<Integer, Integer> state) {
+        csrRegistry.restore(state);
     }
 
     public CPUSnapshot takeSnapshot() {
@@ -76,6 +93,8 @@ public class CPU {
         this.oldPc = 0;
         this.packet = null;
         this.interruptController = new InterruptController();
+        this.machineTimer = new MachineTimer();
+        registerCsrs();
         if (!off) {
             this.pc = entry;
             this.state = CPUStatus.CPUState.RUNNING;
@@ -156,20 +175,11 @@ public class CPU {
     }
 
     public int csrRead(int addr) {
-        // TODO: Make some registry for CSR's?
-        var value = interruptController.readCSR(addr);
-
-        if (value.isPresent()) {
-            return value.getAsInt();
-        } else {
-            return 0; // FIXME
-        }
+        return csrRegistry.read(addr).orElse(0);
     }
 
     public void csrWrite(int addr, int value) {
-        // TODO: Make some registry for CSR's?
-        // TODO: Check for write
-        interruptController.writeCSR(addr, value);
+        csrRegistry.write(addr, value);
     }
 
     public Integer load8(int addr) {
@@ -317,13 +327,16 @@ public class CPU {
     public void step() {
         cycle++;
 
-        if (cycle >= 10) {
-            cycle = 0;
-            interruptController.raise(TIMER_IRQ);
-        }
+        machineTimer.tick();
 
         if (state != CPUStatus.CPUState.RUNNING) {
             return;
+        }
+
+        if (machineTimer.timerPending()) {
+            interruptController.raise(TIMER_IRQ);
+        } else {
+            interruptController.clear(TIMER_IRQ);
         }
 
         if (interruptController.hasInterrupt()) {

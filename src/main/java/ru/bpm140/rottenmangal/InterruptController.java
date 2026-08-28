@@ -1,10 +1,10 @@
 package ru.bpm140.rottenmangal;
 
-import ru.bpm140.rottenmangal.interfaces.ICSR;
+import ru.bpm140.rottenmangal.interfaces.CsrLoad;
+import ru.bpm140.rottenmangal.interfaces.CsrRead;
+import ru.bpm140.rottenmangal.interfaces.CsrWrite;
 
-import java.util.OptionalInt;
-
-public class InterruptController implements ICSR {
+public class InterruptController {
     int mip = 0;   // pending interrupts
     int mie = 0;   // enabled interrupts
     int mtvec = 0x0;
@@ -58,7 +58,6 @@ public class InterruptController implements ICSR {
         mstatus = (mstatus & ~MPP) | (3 << 11);
 
         // compute vector
-        //System.out.printf("mstatus=%08X mtvec=%08X\n", mstatus, mtvec);
         return dispatchVector(cause);
     }
 
@@ -94,43 +93,78 @@ public class InterruptController implements ICSR {
         return mepc;
     }
 
-    @Override
-    public OptionalInt readCSR(int addr) {
-        return switch (addr) {
-            case 0x304 -> OptionalInt.of(mie);
-            case 0x305 -> OptionalInt.of(mtvec);
-            case 0x344 -> OptionalInt.of(mip);
-            case 0x341 -> OptionalInt.of(mepc);
-            case 0x342 -> OptionalInt.of(mcause);
-            case 0x343 -> OptionalInt.of(mtval);
-            case 0x300 -> OptionalInt.of(mstatus);
-            default -> OptionalInt.empty();
-        };
+    @CsrRead(0x300)
+    int readMstatus() {
+        return mstatus;
     }
 
-    @Override
-    public boolean writeCSR(int addr, int val) {
-        //System.out.printf("write_csr=%08X\n", addr);
-        switch (addr) {
-            case 0x304 -> { mie = val; return true; }
-            case 0x305 -> { mtvec = val & ~0x3; return true; }
+    @CsrWrite(0x300)
+    void writeMstatus(int val) {
+        mstatus = val;
+    }
 
-            case 0x341 -> { mepc = val; return true; }
-            case 0x342 -> { mcause = val; return true; }
-            case 0x343 -> { mtval = val; return true; }
+    @CsrRead(0x304)
+    int readMie() {
+        return mie;
+    }
 
-            case 0x300 -> {
-                //System.out.printf("write_mstatus=%08X\n", mstatus);
-                mstatus = val;
-                return true;
-            }
+    @CsrWrite(0x304)
+    void writeMie(int val) {
+        mie = val;
+    }
 
-            case 0x344 -> {
-                mip &= ~val; // write-1-to-clear
-                return true;
-            }
+    @CsrRead(0x305)
+    int readMtvec() {
+        return mtvec;
+    }
 
-            default -> { return false; }
-        }
+    @CsrWrite(0x305)
+    void writeMtvec(int val) {
+        mtvec = val & ~0x3;
+    }
+
+    @CsrRead(0x341)
+    int readMepc() {
+        return mepc;
+    }
+
+    @CsrWrite(0x341)
+    void writeMepc(int val) {
+        mepc = val;
+    }
+
+    @CsrRead(0x342)
+    int readMcause() {
+        return mcause;
+    }
+
+    @CsrWrite(0x342)
+    void writeMcause(int val) {
+        mcause = val;
+    }
+
+    @CsrRead(0x343)
+    int readMtval() {
+        return mtval;
+    }
+
+    @CsrWrite(0x343)
+    void writeMtval(int val) {
+        mtval = val;
+    }
+
+    @CsrRead(0x344)
+    int readMip() {
+        return mip;
+    }
+
+    @CsrWrite(0x344)
+    void writeMip(int val) {
+        mip &= ~val; // write-1-to-clear
+    }
+
+    @CsrLoad(0x344)
+    void loadMip(int val) {
+        mip = val; // exact restore
     }
 }
