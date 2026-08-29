@@ -5,6 +5,7 @@ import ru.bpm140.rottenmangal.interfaces.CsrRead;
 import ru.bpm140.rottenmangal.interfaces.CsrWrite;
 
 public class InterruptController {
+    public static final int TIMER_IRQ = 7;
     int mip = 0;   // pending interrupts
     int mie = 0;   // enabled interrupts
     int mtvec = 0x0;

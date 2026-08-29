@@ -24,6 +24,12 @@ public class UartDevice {
         listeners.remove(listener);
     }
 
+    public void notify(char c) {
+        for (UartListener listener : listeners) {
+            listener.onUartData(c);
+        }
+    }
+
     public int readRegister(int offset) {
         return switch (offset) {
             case REG_STATUS -> STATUS_TX_READY;

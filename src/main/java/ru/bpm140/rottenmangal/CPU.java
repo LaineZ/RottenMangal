@@ -12,7 +12,6 @@ public class CPU {
     private static final int BUS_CTRL = MMIO_BASE;
     private static final int BUS_ADDRESS_SELECT = MMIO_BASE + 0x4;
     private static final int BUS_DATA = MMIO_BASE + 0x8;
-    private static final int TIMER_IRQ = 7;
 
     // CPU State
     int[] registers = new int[32];
@@ -40,7 +39,6 @@ public class CPU {
     private CPUStatus.ExceptionCause exceptionCause = CPUStatus.ExceptionCause.NONE;
     public int cycle = 0;
     public int entry = 0;
-    private final List<UartListener> listeners = new ArrayList<>();
 
     private MemoryRegion findRegion(int addr) {
         for (MemoryRegion r : memory) {
@@ -154,24 +152,6 @@ public class CPU {
         }
 
         entry = e_entry;
-    }
-
-    public void addListener(UartListener listener) {
-        uartDevice.addListener(listener);
-        if (!listeners.contains(listener)) {
-            listeners.add(listener);
-        }
-    }
-
-    public void removeListener(UartListener listener) {
-        uartDevice.removeListener(listener);
-        listeners.remove(listener);
-    }
-
-    private void notifyListeners(char c) {
-        for (UartListener listener : listeners) {
-            listener.onUartData(c);
-        }
     }
 
     public int csrRead(int addr) {
@@ -334,9 +314,9 @@ public class CPU {
         }
 
         if (machineTimer.timerPending()) {
-            interruptController.raise(TIMER_IRQ);
+            interruptController.raise(InterruptController.TIMER_IRQ);
         } else {
-            interruptController.clear(TIMER_IRQ);
+            interruptController.clear(InterruptController.TIMER_IRQ);
         }
 
         if (interruptController.hasInterrupt()) {
